@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Orodje za meritve strelovoda</title>
+<meta name="theme-color" content="#1b2530">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== HOME SCREEN: project list ===== -->
+<section id="screen-home" class="screen">
+  <header class="topbar">
+    <h1>Meritve strelovodnih instalacij</h1>
+  </header>
+  <div class="home-body">
+    <div class="home-actions">
+      <button id="btn-new-project" class="btn btn-primary">+ Nov projekt</button>
+      <button id="btn-import-project" class="btn">Uvozi projekt (.json)</button>
+      <input type="file" id="input-import-project" accept="application/json,.json" hidden>
+    </div>
+    <ul id="project-list" class="project-list"></ul>
+    <p id="project-list-empty" class="empty-hint">Ni še nobenega projekta. Ustvarite novega za začetek.</p>
+  </div>
+</section>
+
+<!-- ===== EDITOR SCREEN: sketch + symbols + toolbar ===== -->
+<section id="screen-editor" class="screen" hidden>
+  <header class="topbar editor-topbar">
+    <button id="btn-back-home" class="btn btn-icon" title="Nazaj na projekte" aria-label="Nazaj">←</button>
+    <input id="project-name-input" class="project-name-input" type="text" maxlength="80">
+    <div class="topbar-status">
+      <span id="save-status" class="save-status">Shranjeno</span>
+    </div>
+    <div class="topbar-menu-wrap">
+      <button id="btn-menu" class="btn btn-icon" title="Meni" aria-label="Meni">⋮</button>
+      <div id="menu-dropdown" class="dropdown" hidden>
+        <button id="btn-export-excel" class="dropdown-item">Izvozi Excel (.xlsx)</button>
+        <button id="btn-export-png" class="dropdown-item">Izvozi sliko (.png)</button>
+        <button id="btn-export-project" class="dropdown-item">Izvozi projekt (varnostna kopija)</button>
+        <label class="dropdown-item dropdown-item-diagonal">
+          <input type="checkbox" id="chk-diagonals"> Dovoli diagonale (45°)
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <div id="viewport" class="viewport">
+    <canvas id="plan-canvas"></canvas>
+    <div id="world" class="world">
+      <div id="symbol-layer" class="symbol-layer"></div>
+    </div>
+  </div>
+
+  <div class="zoom-controls">
+    <button id="btn-zoom-in" class="btn btn-icon" aria-label="Približaj">+</button>
+    <button id="btn-zoom-out" class="btn btn-icon" aria-label="Oddalji">−</button>
+    <button id="btn-zoom-reset" class="btn btn-icon" aria-label="Ponastavi pogled" title="Ponastavi pogled">⤢</button>
+  </div>
+
+  <footer class="toolbar">
+    <div class="tool-group">
+      <button id="tool-draw" class="tool-btn active" data-tool="draw" title="Riši">✏️<span>Riši</span></button>
+      <button id="tool-move" class="tool-btn" data-tool="move" title="Premikaj / povečaj">✋<span>Premik</span></button>
+      <button id="tool-erase" class="tool-btn" data-tool="erase" title="Izbriši črto">🧹<span>Briši</span></button>
+      <button id="btn-undo" class="tool-btn" title="Razveljavi">↶<span>Razveljavi</span></button>
+    </div>
+    <div class="symbol-palette" id="symbol-palette">
+      <button class="symbol-btn" data-symbol-type="point" title="Merilna točka">
+        <svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="8" fill="#e8b923" stroke="#5c4400" stroke-width="2"/><text x="12" y="16" font-size="11" text-anchor="middle" fill="#5c4400">M</text></svg>
+        <span>Merilna točka</span>
+      </button>
+      <button class="symbol-btn" data-symbol-type="gutter" title="Žlota">
+        <svg viewBox="0 0 24 24" width="26" height="26"><rect x="3" y="10" width="18" height="4" rx="1.5" fill="#7fa8c9" stroke="#1c3c57" stroke-width="1.5"/></svg>
+        <span>Žlota</span>
+      </button>
+    </div>
+    <button id="btn-delete-symbol" class="tool-btn danger" hidden title="Izbriši izbrani simbol">🗑<span>Izbriši</span></button>
+  </footer>
+</section>
+
+<!-- ===== POINT DATA MODAL ===== -->
+<div id="point-modal" class="modal-overlay" hidden>
+  <div class="modal">
+    <h2>Merilna točka</h2>
+    <label class="field">
+      <span>Ime točke</span>
+      <input type="text" id="point-name" maxlength="60">
+    </label>
+    <div class="field-grid">
+      <label class="field"><span>Parameter 1</span><input type="text" id="point-p1" inputmode="decimal"></label>
+      <label class="field"><span>Parameter 2</span><input type="text" id="point-p2" inputmode="decimal"></label>
+      <label class="field"><span>Parameter 3</span><input type="text" id="point-p3" inputmode="decimal"></label>
+      <label class="field"><span>Parameter 4</span><input type="text" id="point-p4" inputmode="decimal"></label>
+    </div>
+    <label class="field">
+      <span>Opombe</span>
+      <textarea id="point-notes" rows="3"></textarea>
+    </label>
+    <div class="modal-actions">
+      <button id="btn-point-delete" class="btn btn-danger">Izbriši točko</button>
+      <div class="modal-actions-right">
+        <button id="btn-point-cancel" class="btn">Prekliči</button>
+        <button id="btn-point-save" class="btn btn-primary">Shrani</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== NEW PROJECT MODAL ===== -->
+<div id="new-project-modal" class="modal-overlay" hidden>
+  <div class="modal">
+    <h2>Nov projekt</h2>
+    <label class="field">
+      <span>Ime projekta / objekta</span>
+      <input type="text" id="new-project-name" maxlength="80" placeholder="npr. Novak, Cesta 12">
+    </label>
+    <div class="modal-actions">
+      <div class="modal-actions-right">
+        <button id="btn-newproj-cancel" class="btn">Prekliči</button>
+        <button id="btn-newproj-create" class="btn btn-primary">Ustvari</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
