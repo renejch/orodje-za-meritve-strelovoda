@@ -95,6 +95,18 @@ export function collectEndpoints(segments) {
   return pts;
 }
 
+// Like collectEndpoints, but keeps a pointer back to which segment/end each
+// point came from, so a weld pass can push a corrected coordinate back onto
+// the original plan geometry, not just onto the new stroke.
+function collectEndpointRefs(segments) {
+  const refs = [];
+  segments.forEach((s, segIndex) => {
+    refs.push({ x: s.x1, y: s.y1, segIndex, end: 1 });
+    refs.push({ x: s.x2, y: s.y2, segIndex, end: 2 });
+  });
+  return refs;
+}
+
 export function snapToNearest(point, candidates, threshold) {
   let best = null;
   let bestDist = threshold;
@@ -112,11 +124,17 @@ const DEFAULTS = {
   simplifyEpsilon: 6,
   minSegmentLength: 10,
   endpointSnapDistance: 16,
+  // Max off-axis wobble (world units) between two *existing* points that a
+  // new axis-aligned connecting segment is allowed to iron out. Bridging two
+  // vertical walls whose endpoints are a few px off in height should end up
+  // truly horizontal, not carry that few-px slope through.
+  weldTolerance: 16,
 };
 
 // Full pipeline: raw stroke points -> clean segments to merge into the plan.
 // existingSegments is used so new strokes snap onto the corners/endpoints
-// already present in the plan.
+// already present in the plan. May also adjust existingSegments in place
+// (see the weld pass below) -- only ever by amounts within weldTolerance.
 export function straightenStroke(rawPoints, existingSegments, opts = {}) {
   const o = { ...DEFAULTS, ...opts };
   if (rawPoints.length < 2) return [];
@@ -133,12 +151,46 @@ export function straightenStroke(rawPoints, existingSegments, opts = {}) {
 
   // Snap endpoints onto existing geometry (and onto each other as we go),
   // so corners close up cleanly.
-  const existingPts = collectEndpoints(existingSegments);
+  const existingRefs = collectEndpointRefs(existingSegments);
+  const existingPts = existingRefs.map((r) => ({ x: r.x, y: r.y }));
   const snapped = pts.map((p) => ({ ...p }));
+  const matchedRefs = snapped.map(() => []);
 
   for (let i = 0; i < snapped.length; i++) {
     const candidates = existingPts.concat(snapped.slice(0, i));
     snapped[i] = snapToNearest(snapped[i], candidates, o.endpointSnapDistance);
+    // Whatever it landed on, note every existing segment endpoint that
+    // already sits at that exact spot (a shared corner has one ref per
+    // segment touching it), so a weld can push a correction back to all of
+    // them at once.
+    matchedRefs[i] = existingRefs.filter((r) => dist(r, snapped[i]) < 0.5);
+  }
+
+  // Weld pass: a new segment that is *almost* but not quite axis-aligned,
+  // because its two ends independently snapped onto two different existing
+  // points that differ slightly off-axis, gets straightened -- and that
+  // correction is pushed back onto the existing geometry it touched, so the
+  // result stays gap-free instead of just moving the slope onto the plan.
+  const weldActions = [];
+  for (let i = 1; i < snapped.length; i++) {
+    const a = snapped[i - 1];
+    const b = snapped[i];
+    if (matchedRefs[i - 1].length === 0 || matchedRefs[i].length === 0) continue;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    if (Math.abs(dx) > Math.abs(dy) && dy !== 0 && Math.abs(dy) <= o.weldTolerance) {
+      const targetY = (a.y + b.y) / 2;
+      a.y = targetY;
+      b.y = targetY;
+      weldActions.push({ refs: matchedRefs[i - 1], axis: 'y', value: targetY });
+      weldActions.push({ refs: matchedRefs[i], axis: 'y', value: targetY });
+    } else if (Math.abs(dy) > Math.abs(dx) && dx !== 0 && Math.abs(dx) <= o.weldTolerance) {
+      const targetX = (a.x + b.x) / 2;
+      a.x = targetX;
+      b.x = targetX;
+      weldActions.push({ refs: matchedRefs[i - 1], axis: 'x', value: targetX });
+      weldActions.push({ refs: matchedRefs[i], axis: 'x', value: targetX });
+    }
   }
 
   const segments = [];
@@ -148,5 +200,17 @@ export function straightenStroke(rawPoints, existingSegments, opts = {}) {
     if (dist(a, b) < 1) continue;
     segments.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
   }
+
+  // Only actually touch the plan's existing segments once we know this
+  // stroke is producing a real result -- a discarded/degenerate stroke
+  // should leave existingSegments untouched.
+  if (segments.length) {
+    for (const action of weldActions) {
+      for (const ref of action.refs) {
+        existingSegments[ref.segIndex][`${action.axis}${ref.end}`] = action.value;
+      }
+    }
+  }
+
   return segments;
 }
