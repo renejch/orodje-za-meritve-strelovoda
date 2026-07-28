@@ -9,15 +9,19 @@ const ERASE_HIT_RADIUS = 14;
 const MIN_ZOOM = 0.15;
 const MAX_ZOOM = 6;
 const HISTORY_LIMIT = 60;
+const GRID_COLOR = 'rgba(255,255,255,0.14)';
+const GRID_MAX_LINES = 400; // safety cap so a tiny grid size + zoomed-out view can't flood the canvas
 
 export class SketchCanvas {
-  constructor({ viewportEl, canvasEl, worldEl, plan, allowDiagonal, onChange }) {
+  constructor({ viewportEl, canvasEl, worldEl, plan, allowDiagonal, snapToGrid, gridSize, onChange }) {
     this.viewportEl = viewportEl;
     this.canvasEl = canvasEl;
     this.worldEl = worldEl;
     this.ctx = canvasEl.getContext('2d');
     this.plan = plan; // { segments: [{x1,y1,x2,y2}, ...] }
     this.allowDiagonal = allowDiagonal;
+    this.snapToGrid = !!snapToGrid;
+    this.gridSize = gridSize > 0 ? gridSize : 20;
     this.onChange = onChange || (() => {});
 
     this.tool = 'draw';
@@ -56,6 +60,22 @@ export class SketchCanvas {
 
   setAllowDiagonal(v) {
     this.allowDiagonal = v;
+  }
+
+  setSnapToGrid(v) {
+    this.snapToGrid = v;
+    this.render();
+  }
+
+  setGridSize(size) {
+    this.gridSize = size > 0 ? size : 20;
+    if (this.snapToGrid) this.render();
+  }
+
+  _snapPoint(p) {
+    if (!this.snapToGrid) return p;
+    const g = this.gridSize;
+    return { x: Math.round(p.x / g) * g, y: Math.round(p.y / g) * g };
   }
 
   setPlan(plan) {
@@ -141,6 +161,8 @@ export class SketchCanvas {
       this.pan.x * this.dpr, this.pan.y * this.dpr
     );
 
+    if (this.snapToGrid) this._renderGrid();
+
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -170,6 +192,36 @@ export class SketchCanvas {
       }
       ctx.stroke();
     }
+  }
+
+  _renderGrid() {
+    const ctx = this.ctx;
+    const rect = this.viewportEl.getBoundingClientRect();
+    const g = this.gridSize;
+
+    const worldLeft = -this.pan.x / this.zoom;
+    const worldRight = (rect.width - this.pan.x) / this.zoom;
+    const worldTop = -this.pan.y / this.zoom;
+    const worldBottom = (rect.height - this.pan.y) / this.zoom;
+
+    const colCount = Math.ceil((worldRight - worldLeft) / g);
+    const rowCount = Math.ceil((worldBottom - worldTop) / g);
+    if (colCount + rowCount > GRID_MAX_LINES || colCount < 0 || rowCount < 0) return;
+
+    ctx.strokeStyle = GRID_COLOR;
+    ctx.lineWidth = 1 / this.zoom;
+    ctx.beginPath();
+    const startX = Math.floor(worldLeft / g) * g;
+    for (let x = startX; x <= worldRight; x += g) {
+      ctx.moveTo(x, worldTop);
+      ctx.lineTo(x, worldBottom);
+    }
+    const startY = Math.floor(worldTop / g) * g;
+    for (let y = startY; y <= worldBottom; y += g) {
+      ctx.moveTo(worldLeft, y);
+      ctx.lineTo(worldRight, y);
+    }
+    ctx.stroke();
   }
 
   _cornerPoints() {
@@ -225,7 +277,7 @@ export class SketchCanvas {
 
     if (this.tool === 'draw') {
       this.drawing = true;
-      const world = this.screenToWorld(e.clientX, e.clientY);
+      const world = this._snapPoint(this.screenToWorld(e.clientX, e.clientY));
       this.currentStroke = [world];
     } else if (this.tool === 'erase') {
       this.erasing = true;
@@ -255,7 +307,7 @@ export class SketchCanvas {
     }
 
     if (this.drawing && this.tool === 'draw') {
-      const world = this.screenToWorld(e.clientX, e.clientY);
+      const world = this._snapPoint(this.screenToWorld(e.clientX, e.clientY));
       const last = this.currentStroke[this.currentStroke.length - 1];
       if (!last || dist(last, world) > 1.5 / this.zoom) {
         this.currentStroke.push(world);

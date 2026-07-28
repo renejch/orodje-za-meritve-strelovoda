@@ -1,5 +1,5 @@
 import { listProjects, getProject, saveProject, deleteProject } from './db.js';
-import { createProject, touch, parseImportedProject } from './project.js';
+import { createProject, touch, parseImportedProject, DEFAULT_GRID_SIZE } from './project.js';
 import { SketchCanvas } from './sketchCanvas.js';
 import { SymbolLayer } from './symbols.js';
 import { exportProjectExcel } from './exportExcel.js';
@@ -94,9 +94,13 @@ async function openProject(id) {
 
 function openProjectObject(project) {
   currentProject = project;
+  if (!(project.settings.gridSize > 0)) project.settings.gridSize = DEFAULT_GRID_SIZE;
   showScreen('editor');
   $('project-name-input').value = project.name || '';
   $('chk-diagonals').checked = !!project.settings.allowDiagonal;
+  $('chk-grid-snap').checked = !!project.settings.snapToGrid;
+  $('grid-size-slider').value = project.settings.gridSize;
+  $('grid-size-value').textContent = project.settings.gridSize;
   $('save-status').textContent = 'Shranjeno';
   requestAnimationFrame(initEditorLayers);
 }
@@ -109,6 +113,8 @@ function initEditorLayers() {
       worldEl: $('world'),
       plan: currentProject.plan,
       allowDiagonal: currentProject.settings.allowDiagonal,
+      snapToGrid: currentProject.settings.snapToGrid,
+      gridSize: currentProject.settings.gridSize,
       onChange: scheduleSave,
     });
     sketchCanvas.onEmptyTap = () => symbolLayer && symbolLayer.deselectAll();
@@ -116,6 +122,8 @@ function initEditorLayers() {
   } else {
     sketchCanvas.setPlan(currentProject.plan);
     sketchCanvas.setAllowDiagonal(currentProject.settings.allowDiagonal);
+    sketchCanvas.setSnapToGrid(currentProject.settings.snapToGrid);
+    sketchCanvas.setGridSize(currentProject.settings.gridSize);
     sketchCanvas.resetView();
   }
 
@@ -277,6 +285,18 @@ function wireEditor() {
   $('chk-diagonals').addEventListener('change', (e) => {
     currentProject.settings.allowDiagonal = e.target.checked;
     sketchCanvas.setAllowDiagonal(e.target.checked);
+    scheduleSave();
+  });
+  $('chk-grid-snap').addEventListener('change', (e) => {
+    currentProject.settings.snapToGrid = e.target.checked;
+    sketchCanvas.setSnapToGrid(e.target.checked);
+    scheduleSave();
+  });
+  $('grid-size-slider').addEventListener('input', (e) => {
+    const size = Number(e.target.value);
+    $('grid-size-value').textContent = size;
+    currentProject.settings.gridSize = size;
+    sketchCanvas.setGridSize(size);
     scheduleSave();
   });
 

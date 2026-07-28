@@ -1,5 +1,7 @@
 // Project data model helpers.
 
+export const DEFAULT_GRID_SIZE = 20;
+
 let uidCounter = 0;
 function uid() {
   uidCounter += 1;
@@ -14,7 +16,7 @@ export function createProject(name) {
     name: name || 'Nov projekt',
     createdAt: now,
     updatedAt: now,
-    settings: { allowDiagonal: false },
+    settings: { allowDiagonal: false, snapToGrid: false, gridSize: DEFAULT_GRID_SIZE },
     plan: { segments: [] },
     symbols: [],
   };
@@ -39,7 +41,11 @@ export function parseImportedProject(obj) {
     name: typeof obj.name === 'string' && obj.name.trim() ? obj.name : 'Uvožen projekt',
     createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : now,
     updatedAt: now,
-    settings: { allowDiagonal: !!(obj.settings && obj.settings.allowDiagonal) },
+    settings: {
+      allowDiagonal: !!(obj.settings && obj.settings.allowDiagonal),
+      snapToGrid: !!(obj.settings && obj.settings.snapToGrid),
+      gridSize: (obj.settings && obj.settings.gridSize > 0) ? obj.settings.gridSize : DEFAULT_GRID_SIZE,
+    },
     plan: { segments: obj.plan.segments.filter(isValidSegment) },
     symbols: obj.symbols.filter(isValidSymbol),
   };
