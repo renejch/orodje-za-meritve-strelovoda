@@ -7,8 +7,9 @@ const WALL_WIDTH = 4;
 const POINT_FILL = '#d9534f';
 const POINT_STROKE = '#7a2320';
 const POINT_LABEL_COLOR = '#c0342f';
-const GUTTER_FILL = '#7fa8c9';
-const GUTTER_STROKE = '#1c3c57';
+const GUTTER_FILL = '#000000';
+const GUTTER_STROKE = '#000000';
+const GUTTER_LABEL_COLOR = '#000000';
 
 function computeBounds(plan, symbols) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -78,9 +79,9 @@ export function renderProjectToCanvas(project) {
     } else if (s.type === 'gutter') {
       ctx.fillStyle = GUTTER_FILL;
       ctx.strokeStyle = GUTTER_STROKE;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(-13, -3, 26, 6, 2);
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     } else if (s.type === 'text') {
@@ -96,8 +97,8 @@ export function renderProjectToCanvas(project) {
     }
     ctx.restore();
 
-    if (s.type === 'point' && s.name) {
-      ctx.fillStyle = POINT_LABEL_COLOR;
+    if ((s.type === 'point' || s.type === 'gutter') && s.name) {
+      ctx.fillStyle = s.type === 'point' ? POINT_LABEL_COLOR : GUTTER_LABEL_COLOR;
       ctx.fillText(s.name, s.x, s.y + 24);
     }
   }

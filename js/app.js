@@ -17,6 +17,7 @@ let symbolLayer = null;
 let saveTimer = null;
 let editingPointId = null;
 let editingTextId = null;
+let editingGutterId = null;
 
 // ---------- screen switching ----------
 
@@ -170,6 +171,7 @@ function closeMenu() {
 function openEditorModal(symbol) {
   if (symbol.type === 'point') openPointModal(symbol);
   else if (symbol.type === 'text') openTextModal(symbol);
+  else if (symbol.type === 'gutter') openGutterModal(symbol);
 }
 
 // ---------- point modal ----------
@@ -201,6 +203,32 @@ function savePointModal() {
     scheduleSave();
   }
   closePointModal();
+}
+
+// ---------- gutter modal ----------
+
+function openGutterModal(symbol) {
+  editingGutterId = symbol.id;
+  $('gutter-name').value = symbol.name || '';
+  $('gutter-p1').value = symbol.params?.[0] ?? '';
+  $('gutter-modal').hidden = false;
+  requestAnimationFrame(() => $('gutter-name').focus());
+}
+
+function closeGutterModal() {
+  $('gutter-modal').hidden = true;
+  editingGutterId = null;
+}
+
+function saveGutterModal() {
+  const symbol = symbolLayer.getById(editingGutterId);
+  if (symbol) {
+    symbol.name = $('gutter-name').value.trim();
+    symbol.params = [$('gutter-p1').value];
+    symbolLayer.render();
+    scheduleSave();
+  }
+  closeGutterModal();
 }
 
 // ---------- text modal ----------
@@ -334,6 +362,14 @@ function wireEditor() {
   $('btn-point-delete').addEventListener('click', () => {
     if (editingPointId) symbolLayer.deleteById(editingPointId);
     closePointModal();
+    $('btn-delete-symbol').hidden = true;
+  });
+
+  $('btn-gutter-save').addEventListener('click', saveGutterModal);
+  $('btn-gutter-cancel').addEventListener('click', closeGutterModal);
+  $('btn-gutter-delete').addEventListener('click', () => {
+    if (editingGutterId) symbolLayer.deleteById(editingGutterId);
+    closeGutterModal();
     $('btn-delete-symbol').hidden = true;
   });
 

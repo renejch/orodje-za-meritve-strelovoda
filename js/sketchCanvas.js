@@ -23,6 +23,7 @@ export class SketchCanvas {
     this.snapToGrid = !!snapToGrid;
     this.gridSize = gridSize > 0 ? gridSize : 20;
     this.onChange = onChange || (() => {});
+    this.viewportEl.classList.toggle('grid-snap-active', this.snapToGrid);
 
     this.tool = 'draw';
     this.pan = { x: 0, y: 0 };
@@ -71,6 +72,7 @@ export class SketchCanvas {
 
   setSnapToGrid(v) {
     this.snapToGrid = v;
+    this.viewportEl.classList.toggle('grid-snap-active', this.snapToGrid);
     this.render();
   }
 

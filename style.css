@@ -162,11 +162,19 @@ button { font-family: inherit; }
   flex: 1;
   position: relative;
   overflow: hidden;
-  background:
-    linear-gradient(90deg, rgba(0,0,0,0.08) 1px, transparent 1px) 0 0 / 40px 40px,
-    linear-gradient(0deg, rgba(0,0,0,0.08) 1px, transparent 1px) 0 0 / 40px 40px,
-    #ffffff;
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(90deg, rgba(0,0,0,0.08) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(0,0,0,0.08) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: 0 0;
   touch-action: none;
+}
+/* The canvas draws its own adjustable grid when snap-to-grid is on --
+   the fixed 40px decorative background grid would clash with it, so
+   hide the background one while snap-to-grid is active. */
+.viewport.grid-snap-active {
+  background-image: none;
 }
 .world {
   position: absolute;
@@ -224,14 +232,15 @@ button { font-family: inherit; }
   top: 100%;
   margin-top: 2px;
   font-size: 11px;
-  color: var(--danger);
-  font-weight: 600;
+  color: var(--text);
+  font-weight: 500;
   background: rgba(18,24,31,0.75);
   padding: 1px 5px;
   border-radius: 4px;
   white-space: nowrap;
   pointer-events: none;
 }
+.symbol-label-red { color: var(--danger); font-weight: 600; }
 .symbol.selected {
   outline: 2px dashed var(--accent);
   outline-offset: 4px;

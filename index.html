@@ -78,9 +78,9 @@
         <svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="8" fill="#d9534f" stroke="#7a2320" stroke-width="2"/><text x="12" y="16" font-size="11" text-anchor="middle" fill="#ffffff">M</text></svg>
         <span>Merilna točka</span>
       </button>
-      <button class="symbol-btn" data-symbol-type="gutter" title="Žlota">
-        <svg viewBox="0 0 24 24" width="26" height="26"><rect x="3" y="10" width="18" height="4" rx="1.5" fill="#7fa8c9" stroke="#1c3c57" stroke-width="1.5"/></svg>
-        <span>Žlota</span>
+      <button class="symbol-btn" data-symbol-type="gutter" title="Žleb">
+        <svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="8" fill="#000000" stroke="#000000" stroke-width="2"/></svg>
+        <span>Žleb</span>
       </button>
       <button class="symbol-btn" data-symbol-type="text" title="Besedilo">
         <svg viewBox="0 0 24 24" width="26" height="26"><text x="12" y="18" font-size="16" font-weight="bold" text-anchor="middle" fill="#e9edf2">A</text></svg>
@@ -139,6 +139,28 @@
       <div class="modal-actions-right">
         <button id="btn-text-cancel" class="btn">Prekliči</button>
         <button id="btn-text-save" class="btn btn-primary">Shrani</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== GUTTER MODAL ===== -->
+<div id="gutter-modal" class="modal-overlay" hidden>
+  <div class="modal">
+    <h2>Žleb</h2>
+    <label class="field">
+      <span>Ime žleba</span>
+      <input type="text" id="gutter-name" maxlength="60">
+    </label>
+    <label class="field">
+      <span>Parameter 1</span>
+      <input type="text" id="gutter-p1" inputmode="decimal">
+    </label>
+    <div class="modal-actions">
+      <button id="btn-gutter-delete" class="btn btn-danger">Izbriši žleb</button>
+      <div class="modal-actions-right">
+        <button id="btn-gutter-cancel" class="btn">Prekliči</button>
+        <button id="btn-gutter-save" class="btn btn-primary">Shrani</button>
       </div>
     </div>
   </div>

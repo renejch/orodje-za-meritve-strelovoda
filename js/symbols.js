@@ -5,7 +5,7 @@
 
 const ICONS = {
   point: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#d9534f" stroke="#7a2320" stroke-width="2"/><text x="12" y="16" font-size="11" text-anchor="middle" fill="#ffffff">M</text></svg>',
-  gutter: '<svg viewBox="0 0 24 24"><rect x="3" y="10" width="18" height="4" rx="1.5" fill="#7fa8c9" stroke="#1c3c57" stroke-width="1.5"/></svg>',
+  gutter: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#000000" stroke="#000000" stroke-width="2"/></svg>',
 };
 
 const DRAG_THRESHOLD = 4; // px, below this a pointerdown+up counts as a tap
@@ -21,13 +21,16 @@ function uid() {
 // Symbol types that open a data-entry modal on placement/tap, rather than
 // just being a draggable/rotatable marker.
 function isEditableType(type) {
-  return type === 'point' || type === 'text';
+  return type === 'point' || type === 'text' || type === 'gutter';
 }
 
 export function createSymbol(type, x, y) {
   const base = { id: uid(), type, x, y, rotation: 0 };
   if (type === 'point') {
     return { ...base, name: '', params: ['', '', '', ''], notes: '' };
+  }
+  if (type === 'gutter') {
+    return { ...base, name: '', params: [''] };
   }
   if (type === 'text') {
     return { ...base, content: '', fontSize: DEFAULT_TEXT_SIZE, bold: false };
@@ -192,8 +195,11 @@ export class SymbolLayer {
     content.style.transform = `rotate(${symbol.rotation}deg)`;
 
     const label = el.querySelector('.symbol-label');
-    label.textContent = symbol.type === 'point' ? (symbol.name || 'Merilna točka') : '';
-    label.style.display = symbol.type === 'point' ? '' : 'none';
+    const showLabel = symbol.type === 'point' || symbol.type === 'gutter';
+    const fallbackName = symbol.type === 'point' ? 'Merilna točka' : 'Žleb';
+    label.textContent = showLabel ? (symbol.name || fallbackName) : '';
+    label.style.display = showLabel ? '' : 'none';
+    label.classList.toggle('symbol-label-red', symbol.type === 'point');
     el.classList.toggle('selected', symbol.id === this.selectedId);
   }
 
