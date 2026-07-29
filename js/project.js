@@ -16,7 +16,7 @@ export function createProject(name) {
     name: name || 'Nov projekt',
     createdAt: now,
     updatedAt: now,
-    settings: { allowDiagonal: false, snapToGrid: false, gridSize: DEFAULT_GRID_SIZE },
+    settings: { snapToGrid: false, gridSize: DEFAULT_GRID_SIZE },
     plan: { segments: [] },
     symbols: [],
   };
@@ -42,7 +42,6 @@ export function parseImportedProject(obj) {
     createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : now,
     updatedAt: now,
     settings: {
-      allowDiagonal: !!(obj.settings && obj.settings.allowDiagonal),
       snapToGrid: !!(obj.settings && obj.settings.snapToGrid),
       gridSize: (obj.settings && obj.settings.gridSize > 0) ? obj.settings.gridSize : DEFAULT_GRID_SIZE,
     },

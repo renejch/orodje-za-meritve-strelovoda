@@ -2,7 +2,7 @@ import { downloadBlob } from './projectIO.js';
 
 const PADDING = 60;
 const SCALE = 2;
-const WALL_COLOR = '#1c2733';
+const WALL_COLOR = '#000000';
 const WALL_WIDTH = 4;
 const POINT_FILL = '#d9534f';
 const POINT_STROKE = '#7a2320';
@@ -61,12 +61,6 @@ export function renderProjectToCanvas(project) {
     ctx.lineTo(seg.x2, seg.y2);
     ctx.stroke();
   }
-  ctx.fillStyle = WALL_COLOR;
-  for (const seg of project.plan.segments) {
-    ctx.beginPath(); ctx.arc(seg.x1, seg.y1, 3, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(seg.x2, seg.y2, 3, 0, Math.PI * 2); ctx.fill();
-  }
-
   ctx.font = '12px -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
   ctx.textAlign = 'center';
   for (const s of project.symbols) {

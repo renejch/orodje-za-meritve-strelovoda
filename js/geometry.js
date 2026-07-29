@@ -1,6 +1,9 @@
-// Geometry helpers for turning a freehand stroke into a small set of clean,
-// axis-snapped (or 45°-snapped) line segments that connect to the existing plan.
-// Pure geometric cleanup only -- no wall/door/object recognition.
+// Geometry helpers for turning a freehand stroke into a small set of clean
+// line segments that connect to the existing plan. Segments keep whatever
+// angle the user actually drew (RDP simplification just removes hand-wobble,
+// it doesn't force anything onto a grid) -- the only place an angle gets
+// forced is the live Shift-constrain in sketchCanvas.js. Otherwise this is
+// pure geometric cleanup, not wall/door/object recognition.
 
 export function dist(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -39,39 +42,6 @@ export function rdpSimplify(points, epsilon) {
     return left.slice(0, -1).concat(right);
   }
   return [first, last];
-}
-
-function normalizeAngle(rad) {
-  const twoPi = Math.PI * 2;
-  let a = rad % twoPi;
-  if (a < 0) a += twoPi;
-  return a;
-}
-
-// Walk the simplified polyline and snap each segment's direction to the
-// nearest multiple of incrementDeg, chaining from the (fixed) first vertex
-// so the polyline stays connected.
-export function snapAngleChain(points, incrementDeg) {
-  if (points.length < 2) return points.slice();
-  const incRad = (incrementDeg * Math.PI) / 180;
-  const out = [{ x: points[0].x, y: points[0].y }];
-
-  for (let i = 1; i < points.length; i++) {
-    const prev = out[i - 1];
-    const raw = points[i];
-    const length = dist(prev, raw);
-    if (length < 1e-6) {
-      out.push({ x: prev.x, y: prev.y });
-      continue;
-    }
-    const angle = normalizeAngle(Math.atan2(raw.y - prev.y, raw.x - prev.x));
-    const snapped = Math.round(angle / incRad) * incRad;
-    out.push({
-      x: prev.x + Math.cos(snapped) * length,
-      y: prev.y + Math.sin(snapped) * length,
-    });
-  }
-  return out;
 }
 
 // Drop segments that ended up shorter than minLength (jitter at stroke ends).
@@ -161,12 +131,7 @@ export function straightenStroke(rawPoints, existingSegments, opts = {}) {
   if (rawPoints.length < 2) return [];
 
   let pts = rdpSimplify(rawPoints, o.simplifyEpsilon);
-  // Drop noise vertices *before* angle-snapping, not after: snapping each
-  // segment of the chain independently means the segment that replaces a
-  // dropped short hop is never re-snapped itself, which can leave a
-  // non-axis-aligned sliver in the final result even with diagonals off.
   pts = dropShortSegments(pts, o.minSegmentLength);
-  pts = snapAngleChain(pts, o.angleIncrementDeg);
 
   if (pts.length < 2) return [];
 

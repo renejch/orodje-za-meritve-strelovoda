@@ -98,7 +98,6 @@ function openProjectObject(project) {
   if (!(project.settings.gridSize > 0)) project.settings.gridSize = DEFAULT_GRID_SIZE;
   showScreen('editor');
   $('project-name-input').value = project.name || '';
-  $('chk-diagonals').checked = !!project.settings.allowDiagonal;
   $('chk-grid-snap').checked = !!project.settings.snapToGrid;
   $('grid-size-slider').value = project.settings.gridSize;
   $('grid-size-value').textContent = project.settings.gridSize;
@@ -113,7 +112,6 @@ function initEditorLayers() {
       canvasEl: $('plan-canvas'),
       worldEl: $('world'),
       plan: currentProject.plan,
-      allowDiagonal: currentProject.settings.allowDiagonal,
       snapToGrid: currentProject.settings.snapToGrid,
       gridSize: currentProject.settings.gridSize,
       onChange: scheduleSave,
@@ -122,7 +120,6 @@ function initEditorLayers() {
     sketchCanvas.setPlacementInterceptor((worldPoint) => symbolLayer.tryPlaceAt(worldPoint));
   } else {
     sketchCanvas.setPlan(currentProject.plan);
-    sketchCanvas.setAllowDiagonal(currentProject.settings.allowDiagonal);
     sketchCanvas.setSnapToGrid(currentProject.settings.snapToGrid);
     sketchCanvas.setGridSize(currentProject.settings.gridSize);
     sketchCanvas.resetView();
@@ -318,11 +315,6 @@ function wireEditor() {
     exportProjectJson(currentProject);
     closeMenu();
     showToast('Varnostna kopija izvožena.');
-  });
-  $('chk-diagonals').addEventListener('change', (e) => {
-    currentProject.settings.allowDiagonal = e.target.checked;
-    sketchCanvas.setAllowDiagonal(e.target.checked);
-    scheduleSave();
   });
   $('chk-grid-snap').addEventListener('change', (e) => {
     currentProject.settings.snapToGrid = e.target.checked;

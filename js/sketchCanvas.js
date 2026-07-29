@@ -1,27 +1,25 @@
 import { straightenStroke, constrainToAngle, dist } from './geometry.js';
 
-const WALL_COLOR = '#dfe6ee';
+const WALL_COLOR = '#000000';
 const WALL_WIDTH = 4;
 const DRAFT_COLOR = 'rgba(61,139,253,0.85)';
 const DRAFT_COLOR_CONSTRAINED = 'rgba(76,175,109,0.95)';
 const DRAFT_WIDTH = 3;
-const CORNER_RADIUS = 3;
 const ERASE_HIT_RADIUS = 14;
 const MIN_ZOOM = 0.15;
 const MAX_ZOOM = 6;
 const HISTORY_LIMIT = 60;
-const GRID_COLOR = 'rgba(255,255,255,0.14)';
+const GRID_COLOR = 'rgba(0,0,0,0.15)';
 const GRID_MAX_LINES = 400; // safety cap so a tiny grid size + zoomed-out view can't flood the canvas
 const CONSTRAIN_ANGLE_DEG = 45; // holding Shift locks the segment to horizontal/vertical/45°
 
 export class SketchCanvas {
-  constructor({ viewportEl, canvasEl, worldEl, plan, allowDiagonal, snapToGrid, gridSize, onChange }) {
+  constructor({ viewportEl, canvasEl, worldEl, plan, snapToGrid, gridSize, onChange }) {
     this.viewportEl = viewportEl;
     this.canvasEl = canvasEl;
     this.worldEl = worldEl;
     this.ctx = canvasEl.getContext('2d');
     this.plan = plan; // { segments: [{x1,y1,x2,y2}, ...] }
-    this.allowDiagonal = allowDiagonal;
     this.snapToGrid = !!snapToGrid;
     this.gridSize = gridSize > 0 ? gridSize : 20;
     this.onChange = onChange || (() => {});
@@ -44,7 +42,6 @@ export class SketchCanvas {
     this.constraining = false;
     this.constrainAnchor = null;
     this.constrainPushedLive = false;
-    this.strokeHasDiagonal = false;
 
     this.history = [];
 
@@ -70,10 +67,6 @@ export class SketchCanvas {
     this.constraining = false;
     this.constrainAnchor = null;
     this.constrainPushedLive = false;
-  }
-
-  setAllowDiagonal(v) {
-    this.allowDiagonal = v;
   }
 
   setSnapToGrid(v) {
@@ -189,13 +182,6 @@ export class SketchCanvas {
       ctx.stroke();
     }
 
-    ctx.fillStyle = WALL_COLOR;
-    for (const p of this._cornerPoints()) {
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, CORNER_RADIUS, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
     if (this.drawing && this.currentStroke.length > 1) {
       ctx.strokeStyle = this.constraining ? DRAFT_COLOR_CONSTRAINED : DRAFT_COLOR;
       ctx.lineWidth = DRAFT_WIDTH;
@@ -236,12 +222,6 @@ export class SketchCanvas {
       ctx.lineTo(worldRight, y);
     }
     ctx.stroke();
-  }
-
-  _cornerPoints() {
-    const pts = [];
-    for (const s of this.plan.segments) pts.push({ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 });
-    return pts;
   }
 
   _bind() {
@@ -307,7 +287,6 @@ export class SketchCanvas {
     if (this.tool === 'draw') {
       this.drawing = true;
       this._resetConstrain();
-      this.strokeHasDiagonal = false;
       const world = this._snapPoint(this.screenToWorld(e.clientX, e.clientY));
       this.currentStroke = [world];
     } else if (this.tool === 'erase') {
@@ -364,9 +343,7 @@ export class SketchCanvas {
       this.drawing = false;
       if (this.currentStroke.length > 1) {
         this._pushHistory();
-        const newSegments = straightenStroke(this.currentStroke, this.plan.segments, {
-          angleIncrementDeg: (this.allowDiagonal || this.strokeHasDiagonal) ? 45 : 90,
-        });
+        const newSegments = straightenStroke(this.currentStroke, this.plan.segments);
         if (newSegments.length) {
           this.plan.segments.push(...newSegments);
           this.onChange();
@@ -376,7 +353,6 @@ export class SketchCanvas {
       }
       this.currentStroke = [];
       this._resetConstrain();
-      this.strokeHasDiagonal = false;
       this.render();
     }
 
@@ -405,13 +381,6 @@ export class SketchCanvas {
         this.constrainAnchor = { x: base.x, y: base.y };
       }
       const constrained = constrainToAngle(this.constrainAnchor, raw, CONSTRAIN_ANGLE_DEG);
-      const segAngleDeg = (Math.atan2(constrained.y - this.constrainAnchor.y, constrained.x - this.constrainAnchor.x) * 180) / Math.PI;
-      if (Math.abs(Math.round(segAngleDeg / 45) % 2) === 1) {
-        // A true 45°-ish diagonal (not just a horizontal/vertical snap) --
-        // remember it so the final commit doesn't flatten it back to
-        // horizontal/vertical when the project's diagonal toggle is off.
-        this.strokeHasDiagonal = true;
-      }
       if (!this.constrainPushedLive) {
         this.currentStroke.push(constrained);
         this.constrainPushedLive = true;
