@@ -1,8 +1,9 @@
-import { straightenStroke, dist } from './geometry.js';
+import { straightenStroke, constrainToAngle, dist } from './geometry.js';
 
 const WALL_COLOR = '#dfe6ee';
 const WALL_WIDTH = 4;
 const DRAFT_COLOR = 'rgba(61,139,253,0.85)';
+const DRAFT_COLOR_CONSTRAINED = 'rgba(76,175,109,0.95)';
 const DRAFT_WIDTH = 3;
 const CORNER_RADIUS = 3;
 const ERASE_HIT_RADIUS = 14;
@@ -11,6 +12,7 @@ const MAX_ZOOM = 6;
 const HISTORY_LIMIT = 60;
 const GRID_COLOR = 'rgba(255,255,255,0.14)';
 const GRID_MAX_LINES = 400; // safety cap so a tiny grid size + zoomed-out view can't flood the canvas
+const CONSTRAIN_ANGLE_DEG = 45; // holding Shift locks the segment to horizontal/vertical/45°
 
 export class SketchCanvas {
   constructor({ viewportEl, canvasEl, worldEl, plan, allowDiagonal, snapToGrid, gridSize, onChange }) {
@@ -38,6 +40,11 @@ export class SketchCanvas {
     this.drawing = false;
     this.currentStroke = [];
     this.erasing = false;
+    this.lastPointerClient = null;
+    this.constraining = false;
+    this.constrainAnchor = null;
+    this.constrainPushedLive = false;
+    this.strokeHasDiagonal = false;
 
     this.history = [];
 
@@ -56,6 +63,13 @@ export class SketchCanvas {
     this.tool = tool;
     this.currentStroke = [];
     this.drawing = false;
+    this._resetConstrain();
+  }
+
+  _resetConstrain() {
+    this.constraining = false;
+    this.constrainAnchor = null;
+    this.constrainPushedLive = false;
   }
 
   setAllowDiagonal(v) {
@@ -183,7 +197,7 @@ export class SketchCanvas {
     }
 
     if (this.drawing && this.currentStroke.length > 1) {
-      ctx.strokeStyle = DRAFT_COLOR;
+      ctx.strokeStyle = this.constraining ? DRAFT_COLOR_CONSTRAINED : DRAFT_COLOR;
       ctx.lineWidth = DRAFT_WIDTH;
       ctx.beginPath();
       ctx.moveTo(this.currentStroke[0].x, this.currentStroke[0].y);
@@ -237,6 +251,21 @@ export class SketchCanvas {
     el.addEventListener('pointerup', (e) => this._onPointerUp(e));
     el.addEventListener('pointercancel', (e) => this._onPointerUp(e));
     el.addEventListener('wheel', (e) => this._onWheel(e), { passive: false });
+
+    // Hold Shift while drawing (mouse/trackpad on desktop) to lock the
+    // current segment to horizontal/vertical/45°. Listen on window rather
+    // than relying only on pointer events' own shiftKey flag so the lock
+    // engages/disengages immediately even if the mouse hasn't moved since.
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Shift' && this.lastPointerClient) {
+        this._updateDrawPoint(this.lastPointerClient.x, this.lastPointerClient.y, true);
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'Shift' && this.lastPointerClient) {
+        this._updateDrawPoint(this.lastPointerClient.x, this.lastPointerClient.y, false);
+      }
+    });
   }
 
   _onWheel(e) {
@@ -277,6 +306,8 @@ export class SketchCanvas {
 
     if (this.tool === 'draw') {
       this.drawing = true;
+      this._resetConstrain();
+      this.strokeHasDiagonal = false;
       const world = this._snapPoint(this.screenToWorld(e.clientX, e.clientY));
       this.currentStroke = [world];
     } else if (this.tool === 'erase') {
@@ -290,6 +321,7 @@ export class SketchCanvas {
 
   _onPointerMove(e) {
     if (!this.activePointers.has(e.pointerId)) return;
+    this.lastPointerClient = { x: e.clientX, y: e.clientY };
     const rect = this.viewportEl.getBoundingClientRect();
     this.activePointers.set(e.pointerId, { x: e.clientX - rect.left, y: e.clientY - rect.top });
 
@@ -307,12 +339,7 @@ export class SketchCanvas {
     }
 
     if (this.drawing && this.tool === 'draw') {
-      const world = this._snapPoint(this.screenToWorld(e.clientX, e.clientY));
-      const last = this.currentStroke[this.currentStroke.length - 1];
-      if (!last || dist(last, world) > 1.5 / this.zoom) {
-        this.currentStroke.push(world);
-        this.render();
-      }
+      this._updateDrawPoint(e.clientX, e.clientY, e.shiftKey);
     } else if (this.erasing && this.tool === 'erase') {
       this._eraseNear(e.clientX, e.clientY);
     } else if (this.tool === 'move' && this.panStart && this.activePointers.size === 1) {
@@ -338,7 +365,7 @@ export class SketchCanvas {
       if (this.currentStroke.length > 1) {
         this._pushHistory();
         const newSegments = straightenStroke(this.currentStroke, this.plan.segments, {
-          angleIncrementDeg: this.allowDiagonal ? 45 : 90,
+          angleIncrementDeg: (this.allowDiagonal || this.strokeHasDiagonal) ? 45 : 90,
         });
         if (newSegments.length) {
           this.plan.segments.push(...newSegments);
@@ -348,6 +375,8 @@ export class SketchCanvas {
         }
       }
       this.currentStroke = [];
+      this._resetConstrain();
+      this.strokeHasDiagonal = false;
       this.render();
     }
 
@@ -356,6 +385,55 @@ export class SketchCanvas {
     }
 
     this.panStart = null;
+  }
+
+  // Appends/updates the in-progress stroke's current point. While shiftKey
+  // is held, the point locks onto a horizontal/vertical/45° ray from the
+  // last committed point (see constrainToAngle) and is replaced in place on
+  // every subsequent update rather than piling up new points, so releasing
+  // Shift commits exactly one clean segment and freehand drawing resumes
+  // from there.
+  _updateDrawPoint(clientX, clientY, shiftKey) {
+    if (!this.drawing || this.tool !== 'draw' || this.currentStroke.length === 0) return;
+    const raw = this.screenToWorld(clientX, clientY);
+
+    if (shiftKey) {
+      if (!this.constraining) {
+        this.constraining = true;
+        this.constrainPushedLive = false;
+        const base = this.currentStroke[this.currentStroke.length - 1];
+        this.constrainAnchor = { x: base.x, y: base.y };
+      }
+      const constrained = constrainToAngle(this.constrainAnchor, raw, CONSTRAIN_ANGLE_DEG);
+      const segAngleDeg = (Math.atan2(constrained.y - this.constrainAnchor.y, constrained.x - this.constrainAnchor.x) * 180) / Math.PI;
+      if (Math.abs(Math.round(segAngleDeg / 45) % 2) === 1) {
+        // A true 45°-ish diagonal (not just a horizontal/vertical snap) --
+        // remember it so the final commit doesn't flatten it back to
+        // horizontal/vertical when the project's diagonal toggle is off.
+        this.strokeHasDiagonal = true;
+      }
+      if (!this.constrainPushedLive) {
+        this.currentStroke.push(constrained);
+        this.constrainPushedLive = true;
+      } else {
+        this.currentStroke[this.currentStroke.length - 1] = constrained;
+      }
+      this.render();
+      return;
+    }
+
+    if (this.constraining) {
+      // Shift just released: the live constrained point stays as a fixed,
+      // committed vertex and freehand drawing continues on from it.
+      this._resetConstrain();
+    }
+
+    const world = this._snapPoint(raw);
+    const last = this.currentStroke[this.currentStroke.length - 1];
+    if (!last || dist(last, world) > 1.5 / this.zoom) {
+      this.currentStroke.push(world);
+      this.render();
+    }
   }
 
   _eraseNear(clientX, clientY) {

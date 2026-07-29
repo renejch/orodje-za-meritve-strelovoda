@@ -16,7 +16,19 @@ function computeBounds(plan, symbols) {
     minY = Math.min(minY, y); maxY = Math.max(maxY, y);
   };
   for (const s of plan.segments) { consider(s.x1, s.y1); consider(s.x2, s.y2); }
-  for (const s of symbols) { consider(s.x - 20, s.y - 20); consider(s.x + 20, s.y + 30); }
+  for (const s of symbols) {
+    if (s.type === 'text') {
+      const fontSize = s.fontSize || 16;
+      const lines = (s.content || 'Besedilo').split('\n');
+      const maxLineLen = Math.max(...lines.map((l) => l.length), 1);
+      const halfW = (maxLineLen * fontSize * 0.6) / 2 + 4;
+      const halfH = (lines.length * fontSize * 1.15) / 2 + 4;
+      consider(s.x - halfW, s.y - halfH);
+      consider(s.x + halfW, s.y + halfH);
+    } else {
+      consider(s.x - 20, s.y - 20); consider(s.x + 20, s.y + 30);
+    }
+  }
   if (!isFinite(minX)) return { minX: 0, minY: 0, maxX: 400, maxY: 300 };
   return { minX, minY, maxX, maxY };
 }
@@ -76,6 +88,16 @@ export function renderProjectToCanvas(project) {
       ctx.roundRect(-13, -3, 26, 6, 2);
       ctx.fill();
       ctx.stroke();
+    } else if (s.type === 'text') {
+      const fontSize = s.fontSize || 16;
+      ctx.font = `${s.bold ? 'bold ' : ''}${fontSize}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+      ctx.fillStyle = '#000000';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const lines = (s.content || 'Besedilo').split('\n');
+      const lineHeight = fontSize * 1.15;
+      const startY = -((lines.length - 1) * lineHeight) / 2;
+      lines.forEach((line, i) => ctx.fillText(line, 0, startY + i * lineHeight));
     }
     ctx.restore();
 

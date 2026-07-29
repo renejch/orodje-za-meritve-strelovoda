@@ -107,6 +107,27 @@ function collectEndpointRefs(segments) {
   return refs;
 }
 
+// Projects `point` onto a ray from `anchor` at the nearest multiple of
+// incrementDeg (measuring the offset's own angle, not any prior direction).
+// Used for the "hold Shift while drawing" live constraint: the anchor is the
+// stroke's last committed point, and the point being dragged is pinned to
+// the nearest horizontal/vertical/diagonal ray from it. Projecting (rather
+// than just re-pointing the same distance along the snapped ray) means
+// moving the mouse perpendicular to the locked direction doesn't change the
+// result, which is what makes the lock feel stable.
+export function constrainToAngle(anchor, point, incrementDeg) {
+  const dx = point.x - anchor.x;
+  const dy = point.y - anchor.y;
+  if (dx === 0 && dy === 0) return { x: anchor.x, y: anchor.y };
+  const incRad = (incrementDeg * Math.PI) / 180;
+  const angle = Math.atan2(dy, dx);
+  const snapped = Math.round(angle / incRad) * incRad;
+  const dirX = Math.cos(snapped);
+  const dirY = Math.sin(snapped);
+  const projLen = dx * dirX + dy * dirY;
+  return { x: anchor.x + dirX * projLen, y: anchor.y + dirY * projLen };
+}
+
 export function snapToNearest(point, candidates, threshold) {
   let best = null;
   let bestDist = threshold;

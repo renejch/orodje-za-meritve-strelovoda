@@ -16,6 +16,7 @@ let sketchCanvas = null;
 let symbolLayer = null;
 let saveTimer = null;
 let editingPointId = null;
+let editingTextId = null;
 
 // ---------- screen switching ----------
 
@@ -134,7 +135,7 @@ function initEditorLayers() {
       getZoom: () => sketchCanvas.zoom,
       worldToScreen: (p) => sketchCanvas.worldToScreen(p),
       onChange: scheduleSave,
-      onOpenPoint: openPointModal,
+      onEdit: openEditorModal,
       onSelectionChange: (sym) => {
         $('btn-delete-symbol').hidden = !sym;
       },
@@ -167,6 +168,13 @@ function closeMenu() {
   $('menu-dropdown').hidden = true;
 }
 
+// ---------- symbol edit dispatch ----------
+
+function openEditorModal(symbol) {
+  if (symbol.type === 'point') openPointModal(symbol);
+  else if (symbol.type === 'text') openTextModal(symbol);
+}
+
 // ---------- point modal ----------
 
 function openPointModal(symbol) {
@@ -196,6 +204,35 @@ function savePointModal() {
     scheduleSave();
   }
   closePointModal();
+}
+
+// ---------- text modal ----------
+
+function openTextModal(symbol) {
+  editingTextId = symbol.id;
+  $('text-content').value = symbol.content || '';
+  $('text-size-slider').value = symbol.fontSize || 16;
+  $('text-size-value').textContent = symbol.fontSize || 16;
+  $('text-bold').checked = !!symbol.bold;
+  $('text-modal').hidden = false;
+  requestAnimationFrame(() => $('text-content').focus());
+}
+
+function closeTextModal() {
+  $('text-modal').hidden = true;
+  editingTextId = null;
+}
+
+function saveTextModal() {
+  const symbol = symbolLayer.getById(editingTextId);
+  if (symbol) {
+    symbol.content = $('text-content').value;
+    symbol.fontSize = Number($('text-size-slider').value);
+    symbol.bold = $('text-bold').checked;
+    symbolLayer.render();
+    scheduleSave();
+  }
+  closeTextModal();
 }
 
 // ---------- wiring ----------
@@ -305,6 +342,17 @@ function wireEditor() {
   $('btn-point-delete').addEventListener('click', () => {
     if (editingPointId) symbolLayer.deleteById(editingPointId);
     closePointModal();
+    $('btn-delete-symbol').hidden = true;
+  });
+
+  $('text-size-slider').addEventListener('input', (e) => {
+    $('text-size-value').textContent = e.target.value;
+  });
+  $('btn-text-save').addEventListener('click', saveTextModal);
+  $('btn-text-cancel').addEventListener('click', closeTextModal);
+  $('btn-text-delete').addEventListener('click', () => {
+    if (editingTextId) symbolLayer.deleteById(editingTextId);
+    closeTextModal();
     $('btn-delete-symbol').hidden = true;
   });
 }

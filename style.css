@@ -190,6 +190,35 @@ button { font-family: inherit; }
 }
 .symbol svg { width: 34px; height: 34px; overflow: visible; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5)); }
 .symbol.selected svg { filter: drop-shadow(0 0 0 2px var(--accent)) drop-shadow(0 1px 2px rgba(0,0,0,0.5)); }
+
+/* Text symbols size to their content instead of the fixed 44x44 icon box,
+   so centering is done with a transform (works for any width) rather than
+   the icon symbols' fixed negative margin. */
+.symbol.symbol-kind-text {
+  /* #symbol-layer's containing block is width:0, so a plain shrink-to-fit
+     box would collapse and wrap every line -- pin the width to the text's
+     own natural (unwrapped) size instead, capped so one giant label can't
+     run off-screen. Explicit newlines from the textarea still break lines
+     via white-space: pre-wrap regardless of this. */
+  width: max-content;
+  max-width: 420px;
+  height: auto;
+  min-width: 0;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  padding: 2px 4px;
+}
+.symbol-text-content {
+  color: var(--text);
+  white-space: pre-wrap;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+  line-height: 1.15;
+}
+.symbol.symbol-kind-text.selected {
+  border-radius: 6px;
+  outline-offset: 2px;
+}
 .symbol-label {
   position: absolute;
   top: 100%;
@@ -330,6 +359,9 @@ button { font-family: inherit; }
   resize: vertical;
 }
 .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.field input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+.field-checkbox { flex-direction: row; align-items: center; gap: 8px; font-size: 14px; color: var(--text); cursor: pointer; }
+.field-checkbox input { accent-color: var(--accent); width: 18px; height: 18px; }
 .modal-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; gap: 10px; flex-wrap: wrap; }
 .modal-actions-right { display: flex; gap: 8px; margin-left: auto; }
 

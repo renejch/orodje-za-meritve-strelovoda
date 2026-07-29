@@ -10,6 +10,7 @@ const ICONS = {
 
 const DRAG_THRESHOLD = 4; // px, below this a pointerdown+up counts as a tap
 const ROTATE_SNAP_DEG = 15;
+const DEFAULT_TEXT_SIZE = 16;
 
 let uidCounter = 0;
 function uid() {
@@ -17,22 +18,31 @@ function uid() {
   return `sym_${Date.now().toString(36)}_${uidCounter}`;
 }
 
+// Symbol types that open a data-entry modal on placement/tap, rather than
+// just being a draggable/rotatable marker.
+function isEditableType(type) {
+  return type === 'point' || type === 'text';
+}
+
 export function createSymbol(type, x, y) {
   const base = { id: uid(), type, x, y, rotation: 0 };
   if (type === 'point') {
     return { ...base, name: '', params: ['', '', '', ''], notes: '' };
   }
+  if (type === 'text') {
+    return { ...base, content: '', fontSize: DEFAULT_TEXT_SIZE, bold: false };
+  }
   return base;
 }
 
 export class SymbolLayer {
-  constructor({ layerEl, symbols, getZoom, worldToScreen, onChange, onOpenPoint, onSelectionChange }) {
+  constructor({ layerEl, symbols, getZoom, worldToScreen, onChange, onEdit, onSelectionChange }) {
     this.layerEl = layerEl;
     this.symbols = symbols; // array reference, mutated in place
     this.getZoom = getZoom;
     this.worldToScreen = worldToScreen;
     this.onChange = onChange || (() => {});
-    this.onOpenPoint = onOpenPoint || (() => {});
+    this.onEdit = onEdit || (() => {});
     this.onSelectionChange = onSelectionChange || (() => {});
 
     this.elements = new Map(); // id -> el
@@ -69,7 +79,7 @@ export class SymbolLayer {
     this.render();
     this.select(symbol.id);
     this.onChange();
-    if (symbol.type === 'point') this.onOpenPoint(symbol);
+    if (isEditableType(symbol.type)) this.onEdit(symbol);
     return true;
   }
 
@@ -162,7 +172,25 @@ export class SymbolLayer {
   _updateElement(el, symbol) {
     el.style.left = `${symbol.x}px`;
     el.style.top = `${symbol.y}px`;
-    el.querySelector('.symbol-icon').style.transform = `rotate(${symbol.rotation}deg)`;
+    el.classList.toggle('symbol-kind-text', symbol.type === 'text');
+
+    const content = el.querySelector('.symbol-icon');
+    if (symbol.type === 'text') {
+      let textEl = content.querySelector('.symbol-text-content');
+      if (!textEl) {
+        content.innerHTML = '';
+        textEl = document.createElement('div');
+        textEl.className = 'symbol-text-content';
+        content.appendChild(textEl);
+      }
+      textEl.textContent = symbol.content || 'Besedilo';
+      textEl.style.fontSize = `${symbol.fontSize || DEFAULT_TEXT_SIZE}px`;
+      textEl.style.fontWeight = symbol.bold ? '700' : '400';
+    } else if (!content.querySelector('svg')) {
+      content.innerHTML = ICONS[symbol.type] || '';
+    }
+    content.style.transform = `rotate(${symbol.rotation}deg)`;
+
     const label = el.querySelector('.symbol-label');
     label.textContent = symbol.type === 'point' ? (symbol.name || 'Merilna točka') : '';
     label.style.display = symbol.type === 'point' ? '' : 'none';
@@ -209,8 +237,8 @@ export class SymbolLayer {
       this.dragState = null;
       if (wasDrag) {
         this.onChange();
-      } else if (symbol.type === 'point') {
-        this.onOpenPoint(symbol);
+      } else if (isEditableType(symbol.type)) {
+        this.onEdit(symbol);
       }
     };
 
