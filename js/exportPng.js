@@ -4,8 +4,9 @@ const PADDING = 60;
 const SCALE = 2;
 const WALL_COLOR = '#1c2733';
 const WALL_WIDTH = 4;
-const POINT_FILL = '#e8b923';
-const POINT_STROKE = '#5c4400';
+const POINT_FILL = '#d9534f';
+const POINT_STROKE = '#7a2320';
+const POINT_LABEL_COLOR = '#c0342f';
 const GUTTER_FILL = '#7fa8c9';
 const GUTTER_STROKE = '#1c3c57';
 
@@ -102,7 +103,7 @@ export function renderProjectToCanvas(project) {
     ctx.restore();
 
     if (s.type === 'point' && s.name) {
-      ctx.fillStyle = '#000000';
+      ctx.fillStyle = POINT_LABEL_COLOR;
       ctx.fillText(s.name, s.x, s.y + 24);
     }
   }

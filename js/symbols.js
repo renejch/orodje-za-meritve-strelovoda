@@ -4,7 +4,7 @@
 // #world container as the sketch, so panning/zooming just works.
 
 const ICONS = {
-  point: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#e8b923" stroke="#5c4400" stroke-width="2"/><text x="12" y="16" font-size="11" text-anchor="middle" fill="#5c4400">M</text></svg>',
+  point: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#d9534f" stroke="#7a2320" stroke-width="2"/><text x="12" y="16" font-size="11" text-anchor="middle" fill="#ffffff">M</text></svg>',
   gutter: '<svg viewBox="0 0 24 24"><rect x="3" y="10" width="18" height="4" rx="1.5" fill="#7fa8c9" stroke="#1c3c57" stroke-width="1.5"/></svg>',
 };
 

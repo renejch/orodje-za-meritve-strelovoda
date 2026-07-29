@@ -224,7 +224,8 @@ button { font-family: inherit; }
   top: 100%;
   margin-top: 2px;
   font-size: 11px;
-  color: var(--text);
+  color: var(--danger);
+  font-weight: 600;
   background: rgba(18,24,31,0.75);
   padding: 1px 5px;
   border-radius: 4px;
